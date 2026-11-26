@@ -5,7 +5,7 @@ import { useUser } from '@/context/UserContext'
 import { useBrand } from '@/context/BrandContext'
 import { useData } from '@/context/DataContext'
 import { useColumns, CardSummaryConfig } from '@/context/ColumnsContext'
-import { User, Shield, Camera, Loader2, Sparkles, Globe, Upload, X, Check, Columns3, Plus, Pencil, Pause, Play, RotateCcw, Trash2, Users, GripVertical, Briefcase, Trophy, UserX, UserCheck } from 'lucide-react'
+import { User, Shield, Camera, Loader2, Sparkles, Globe, Upload, X, Check, Columns3, Plus, Pencil, Pause, Play, RotateCcw, Trash2, Users, GripVertical, Briefcase, Trophy, UserX, UserCheck, Database, Download } from 'lucide-react'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
 import Avatar from '@/components/Avatar'
 import { useGamification } from '@/context/GamificationContext'
@@ -14,6 +14,7 @@ import { achievementName, iconKeys, RANK_LEVELS, RANK_MAX_LEVELS, rankTitle } fr
 import { defaultTitleForLevel, iconForLevel } from '@/lib/gamification/levels'
 import type { Rarity } from '@/lib/gamification/types'
 import { uploadFile } from '@/lib/storage'
+import { exportBackup, importBackup, parseBackup, downloadBackup, type MktFlowBackup } from '@/lib/backup'
 
 // Apenas Leonardo Araujo pode desabilitar/habilitar usuários (checado por ID,
 // não por nome — o nome pode ser editado no perfil por qualquer usuário).
@@ -250,6 +251,8 @@ export default function SettingsPage() {
   const [appearDraft, setAppearDraft] = useState<{ enabled: boolean; color: string; bg: string; text: string } | null>(null)
   const [success, setSuccess] = useState('')
   const [error, setError] = useState('')
+  const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
+  const backupInputRef = useRef<HTMLInputElement>(null)
 
   const [showUserModal, setShowUserModal] = useState(false)
   const [editingUser, setEditingUser] = useState<string | null>(null)
@@ -610,6 +613,54 @@ export default function SettingsPage() {
       setSuccess('Função excluída!')
     } catch (err) {
       setError(`Erro: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  async function handleExportBackup() {
+    setError('')
+    setSuccess('')
+    setBackupBusy('export')
+    try {
+      const backup = await exportBackup()
+      downloadBackup(backup)
+      setSuccess(
+        `Backup exportado! ${backup.counts.users} usuários · ${backup.counts.tasks} tarefas · ${backup.counts.gamificationUsers} perfis de gamificação · ${backup.counts.achievements} conquistas · ${backup.counts.icons} ícones. Guarde o arquivo em local seguro.`
+      )
+    } catch (err) {
+      setError(`Erro ao exportar: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setBackupBusy(null)
+    }
+  }
+
+  async function handleImportBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setError('')
+    setSuccess('')
+    let backup: MktFlowBackup
+    try {
+      backup = parseBackup(await file.text())
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      return
+    }
+    const when = new Date(backup.exportedAt).toLocaleString('pt-BR')
+    const ok = window.confirm(
+      `Restaurar o backup de ${when}?\n\nOs dados atuais serão SUBSTITUÍDOS pelos do arquivo: usuários, tarefas, kanban, links, marca e gamificação.\n\nEsta ação não pode ser desfeita. Deseja continuar?`
+    )
+    if (!ok) return
+    setBackupBusy('import')
+    try {
+      const r = await importBackup(backup)
+      setSuccess(
+        `Backup restaurado! ${r.users} usuários · ${r.tasks} tarefas · ${r.gamificationUsers} perfis · ${r.achievements} conquistas · ${r.icons} ícones. Recarregue a página para ver tudo atualizado.`
+      )
+    } catch (err) {
+      setError(`Erro ao importar: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setBackupBusy(null)
     }
   }
 
@@ -1114,6 +1165,51 @@ export default function SettingsPage() {
           ))}
         </div>
       </div>
+
+      {/* Backup */}
+      {isLeonardo && (
+        <div className="bg-white dark:bg-[#151b2c] border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-4">
+          <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <Database className="w-4 h-4 text-blue-500" />Backup dos Dados (JSON)
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Exporte <strong className="text-slate-700 dark:text-slate-300">todos os dados do site</strong> —
+            usuários, tarefas, colunas do kanban, links rápidos, marca e gamificação — em um único arquivo JSON.
+            O <strong className="text-slate-700 dark:text-slate-300">Importar</strong> restaura um backup anterior,
+            <strong className="text-slate-700 dark:text-slate-300"> substituindo</strong> os dados atuais pelos do arquivo.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              disabled={!!backupBusy}
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl text-xs font-semibold shadow-lg shadow-blue-500/10 transition cursor-pointer flex items-center gap-2"
+            >
+              {backupBusy === 'export' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Exportar JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => backupInputRef.current?.click()}
+              disabled={!!backupBusy}
+              className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 border border-slate-200 dark:border-slate-700"
+            >
+              {backupBusy === 'import' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              Importar JSON
+            </button>
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={handleImportBackupFile}
+            />
+          </div>
+          <p className="text-[10px] text-slate-400">
+            Dica: exporte um backup antes de mudanças grandes e guarde o arquivo em local seguro (ex.: Drive).
+          </p>
+        </div>
+      )}
 
       {/* Perfil Pessoal */}
       <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-3 gap-6">
