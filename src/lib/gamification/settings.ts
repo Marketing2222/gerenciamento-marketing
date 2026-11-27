@@ -43,7 +43,7 @@ export const DEFAULT_PAGE_THEME = {
 export const RANK_LEVELS = 15
 
 /** Máximo de patentes (acrescentáveis nas configurações). */
-export const RANK_MAX_LEVELS = 30
+export const RANK_MAX_LEVELS = 40
 
 /** Colunas do grid de conquistas — padrão 3 (opção de 3 ou 4 nas configurações). */
 export const ACH_COLUMNS_DEFAULT = 3
