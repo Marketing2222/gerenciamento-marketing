@@ -179,6 +179,42 @@ body {
   animation: fade-in 0.3s ease-out;
 }
 
+/* Cartão piscando: tarefas atrasadas, vencendo hoje e em execução (TaskCard).
+   Claro: pisca suave (só até 0.85 de opacidade). Escuro: pisca forte (0.4). */
+@keyframes task-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes task-blink-dark {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.animate-task-blink {
+  animation: task-blink 2s ease-in-out infinite;
+}
+
+.dark .animate-task-blink {
+  animation: task-blink-dark 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-task-blink {
+    animation: none;
+  }
+}
+
 /* Brilho passando na barra de XP */
 @keyframes gm-shimmer {
   0% {

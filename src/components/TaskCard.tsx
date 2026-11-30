@@ -75,6 +75,10 @@ export default function TaskCard({ task, index, onOpenDetail, columnColor, picki
         : null
       : null
 
+  // Pisca: atrasadas, vencendo hoje e as que estou executando agora.
+  // (No modo escolha, o card já aberto fica esmaecido — aí não pisca.)
+  const blink = (prazo !== null || isPlaying) && !(picking && pickBlocked)
+
   const handlePlay = async (e: React.MouseEvent) => {
     e.stopPropagation()
     if (isActing || !user) return
@@ -145,16 +149,21 @@ export default function TaskCard({ task, index, onOpenDetail, columnColor, picki
             ${picking && !pickBlocked ? 'cursor-pointer hover:ring-2 hover:ring-blue-500 hover:shadow-lg' : ''}
             ${isDone
               ? 'bg-emerald-100 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 border-l-[4px] border-l-emerald-500'
+              : prazo === 'atrasada'
+              ? 'bg-red-100 dark:bg-red-900/40 border-red-300 dark:border-red-700 border-l-[4px] border-l-red-500'
+              : prazo === 'hoje'
+              ? 'bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-700 border-l-[4px] border-l-amber-500'
               : isPlaying
               ? 'bg-blue-100 dark:bg-blue-900/40 border-blue-300 dark:border-blue-700 border-l-[4px] border-l-blue-500'
               : columnColor
               ? 'bg-white dark:bg-[#151b2c] border-slate-200 dark:border-slate-800 border-l-[3px] hover:border-slate-300 dark:hover:border-slate-700'
               : 'bg-white dark:bg-[#151b2c] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
             }
+            ${blink ? 'animate-task-blink' : ''}
           `}
           style={{
             ...provided.draggableProps.style,
-            ...(columnColor && !isDone && !isPlaying ? { borderLeftColor: columnColor } : {}),
+            ...(columnColor && !isDone && !isPlaying && !prazo ? { borderLeftColor: columnColor } : {}),
           }}
         >
           {/* Card Body */}
